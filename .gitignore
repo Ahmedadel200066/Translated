@@ -1,0 +1,35 @@
+# Rust
+/target/
+**/*.rs.bk
+Cargo.lock
+
+# Tauri
+/src-tauri/target/
+/src-tauri/gen/
+
+# Node (frontend)
+node_modules/
+dist/
+.vite/
+
+# Build output
+/release/
+*.exe
+*.msi
+*.pdb
+
+# Local data
+*.db
+*.sqlite
+*.log
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
