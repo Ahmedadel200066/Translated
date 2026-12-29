@@ -41,21 +41,63 @@ mod app {
     const ID_THEME: usize = 102;
     const WM_APP_TRANSLATE: u32 = WM_APP + 1;
 
-    /// A stand-in engine for the test build: it makes the interface runnable before a
-    /// real model is wired in, and it says so in its own output so nobody mistakes the
-    /// text for a translation.
-    struct PlaceholderEngine;
+    /// The real engine: Mozilla's Bergamot models run by `fxtranslate`, a pure-Rust port
+    /// of the Firefox Translations engine. It reads `*.intgemm.alphas.bin` directly, so
+    /// there is no C++ and no separate runtime.
+    struct FxEngine {
+        en_ar: Option<fxtranslate::engine::Engine>,
+        ar_en: Option<fxtranslate::engine::Engine>,
+        problem: Option<String>,
+    }
 
-    impl TranslationEngine for PlaceholderEngine {
+    impl FxEngine {
+        /// Looks for the models next to the executable, in `models/enar` and `models/aren`.
+        fn load() -> Self {
+            let base = std::env::current_exe()
+                .ok()
+                .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+                .unwrap_or_default()
+                .join("models");
+            let load_one = |sub: &str, model: &str, vocab: &str| {
+                let dir = base.join(sub);
+                fxtranslate::engine::Engine::load(dir.join(model), dir.join(vocab), dir.join(vocab))
+            };
+            let en_ar = load_one("enar", "model.enar.intgemm.alphas.bin", "vocab.enar.spm");
+            let ar_en = load_one("aren", "model.aren.intgemm.alphas.bin", "vocab.aren.spm");
+            let mut problem = None;
+            if en_ar.is_err() && ar_en.is_err() {
+                problem = Some(format!(
+                    "no models found next to the program (looked in {}). Put the Bergamot enar and aren folders there.",
+                    base.display()
+                ));
+            }
+            FxEngine {
+                en_ar: en_ar.ok(),
+                ar_en: ar_en.ok(),
+                problem,
+            }
+        }
+    }
+
+    impl TranslationEngine for FxEngine {
         fn translate(&self, text: &str, direction: Direction) -> Result<String, EngineError> {
-            let arrow = format!("{} -> {}", direction.from.code(), direction.to.code());
-            Ok(format!("[no model yet, {arrow}]\n{text}"))
+            let engine: Option<&fxtranslate::engine::Engine> = match (direction.from, direction.to) {
+                (Language::English, Language::Arabic) => self.en_ar.as_ref(),
+                (Language::Arabic, Language::English) => self.ar_en.as_ref(),
+                _ => None,
+            };
+            match engine {
+                Some(e) => Ok(e.translate(text)),
+                None => Err(EngineError::NotLoaded(
+                    self.problem.clone().unwrap_or_else(|| "model for this direction is missing".into()),
+                )),
+            }
         }
         fn name(&self) -> &str {
-            "placeholder"
+            "bergamot-fx"
         }
         fn is_ready(&self) -> bool {
-            false
+            self.en_ar.is_some() && self.ar_en.is_some()
         }
     }
 
@@ -67,7 +109,7 @@ mod app {
 
     struct State {
         theme: Theme,
-        translator: Translator<PlaceholderEngine>,
+        translator: Translator<FxEngine>,
         last: Option<Translation>,
         bubble: HWND,
         main: HWND,
@@ -247,7 +289,7 @@ mod app {
                 STATE.with(|s| {
                     *s.borrow_mut() = Some(State {
                         theme: Theme::Dark,
-                        translator: Translator::new(PlaceholderEngine, 512),
+                        translator: Translator::new(FxEngine::load(), 512),
                         last: None,
                         bubble,
                         main: hwnd,

@@ -6,6 +6,7 @@ description = "Translated for Windows: plain test UI, hotkey and bubble. Deliber
 
 [dependencies]
 translated-core = { path = "../../crates/translated-core" }
+fxtranslate = { version = "0.5.1", default-features = false, features = ["fast"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.58", features = [
