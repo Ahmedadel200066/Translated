@@ -40,7 +40,26 @@ PyPI is MSVC-mangled and exports no C API, so a mingw-linked Rust binary cannot 
 Any engine that ships in the Windows build has to be pure Rust, or the C++ library has to
 be built for Windows with mingw, which is a multi-day job.
 
-## The SIMD kernel does not build for Windows yet
+## The SIMD kernel on Windows (fixed)
+
+The accelerated int8 GEMM is a C++ shim over vendored gemmology and xsimd headers. It did not
+compile for `x86_64-pc-windows-gnu` because mingw's libc++ does not expose `std::aligned_alloc`
+(the shim uses it for 64-byte-aligned buffers). The vendored copy in `vendor/fxtranslate` adds a
+`_WIN32` branch that uses `_aligned_malloc` and `_aligned_free` instead, wired in through
+`[patch.crates-io]` in the workspace manifest.
+
+Build the Windows binaries with the shim required, so a silent fallback cannot happen again:
+
+```sh
+export CXX_x86_64_pc_windows_gnu=x86_64-w64-mingw32-clang++
+export FXTRANSLATE_REQUIRE_SIMD=1
+cargo build --release --target x86_64-pc-windows-gnu -p translated-win -p translated-cli
+```
+
+Verified by symbols rather than by a clean build: both Windows executables contain the shim's
+gemmology strings, which the scalar-only build did not.
+
+## The SIMD kernel before the fix (kept for the record)
 
 `fxtranslate`'s accelerated int8 GEMM is a C++ shim over the vendored gemmology and xsimd
 headers. For `x86_64-pc-windows-gnu` the build script compiles it and fails:

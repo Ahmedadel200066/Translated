@@ -1,0 +1,7 @@
+{
+  "git": {
+    "sha1": "751ed4cc6ba8dc5aa6dd6bd2bcea22b1e9efd987",
+    "dirty": true
+  },
+  "path_in_vcs": "inference-rs/crates/fxtranslate"
+}
