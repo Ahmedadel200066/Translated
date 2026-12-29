@@ -39,3 +39,26 @@ CTranslate2 and the Bergamot engine are C++ libraries. The Windows CTranslate2 b
 PyPI is MSVC-mangled and exports no C API, so a mingw-linked Rust binary cannot call it.
 Any engine that ships in the Windows build has to be pure Rust, or the C++ library has to
 be built for Windows with mingw, which is a multi-day job.
+
+## The SIMD kernel does not build for Windows yet
+
+`fxtranslate`'s accelerated int8 GEMM is a C++ shim over the vendored gemmology and xsimd
+headers. For `x86_64-pc-windows-gnu` the build script compiles it and fails:
+
+```
+src/gemmology_shim.cpp:78: error: reference to unresolved using declaration
+src/gemmology_shim.cpp:78: error: excess elements in scalar initializer
+```
+
+at `constexpr size_t kRegElems = xsimd::batch<int8_t, Arch>::size;`, with both
+`x86_64-w64-mingw32-g++` and `x86_64-w64-mingw32-clang++`, `-mavx2` passed, and
+`FXTRANSLATE_REQUIRE_SIMD=1` set. xsimd does not expose the AVX2 batch for this target in the
+vendored headers.
+
+The crate's build script treats that as a warning and falls back to its scalar kernel, so the
+Windows binary builds and runs but the int8 GEMM is scalar: expect roughly 800 ms per sentence
+instead of the 70-87 ms measured on Linux, and a short word or line is proportionally cheaper.
+Verified by inspection: the Linux binary contains the shim's symbols, the Windows one does not.
+
+Fixing it means either patching the shim/xsimd include for mingw, or moving the GEMM to a
+pure-Rust SIMD path. Until then the Windows build is correct but slow.
