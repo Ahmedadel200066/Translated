@@ -84,17 +84,31 @@ path. That is not possible as written: Mozilla publishes the Arabic models only 
 8-bit binaries, and the public Bergamot model server has 33 models with no Arabic pair at all.
 There is no fp32 checkpoint to convert.
 
-Two routes remain, and the next measurement decides between them:
-1. Dequantise the intgemm weights back to fp32 ourselves, then convert to CTranslate2 int8.
-   Keeps one Rust runtime. Stop condition: more than 1 BLEU below the 29.29 / 38.33 baseline
-   and it is rejected.
-2. Bind the Bergamot C++ engine directly. Proven on Linux (the Python binding measured above is
-   a thin wrapper over that library). On Windows it means building bergamot-translator with
-   mingw, which pulls boost, sentencepiece and protobuf: days, with real risk.
+Both of those routes are now moot. The crate `fxtranslate` is a Rust reimplementation of the
+Firefox Translations inference engine: it reads `*.intgemm.alphas.bin` directly, brings its own
+SentencePiece tokeniser, lexical shortlist reader and greedy decoder, and needs no C++ at all.
+So the Bergamot weights run on a pure-Rust runtime, which is the only thing that makes a Windows
+build we can produce ourselves possible.
+
+Measured against the C++ engine on the same 40 Flores sentences, which isolates the port rather
+than the model:
+
+| Direction | Rust port | C++ engine |
+|---|---|---|
+| English to Arabic | 28.6 BLEU / 61.27 chrF | 27.97 / 60.89 |
+| Arabic to English | 38.17 / 66.54 | 39.15 / 66.70 |
+
+Speed on two cores with the crate's `fast` feature: 86 ms to load, first sentence 140 ms including
+that load, median 70-81 ms, mean 82-87 ms, p90 156-168 ms per sentence. Without `fast` the int8
+GEMM is a scalar stub and it drops to about 800 ms, so the feature is required, not optional.
+
+For the record, the dequantise route was implemented before it was abandoned: the marian binary
+format was parsed and all 54 intgemm tensors plus the embedding were dequantised into a 170 MB
+fp32 model, but the C++ engine segfaults loading it (inside `EncoderTransformer::build`). It is
+not needed any more.
 
 Separately: the Windows CTranslate2 build on PyPI is MSVC-mangled and exports no C API, so a
-mingw-linked Rust binary cannot call it. Whatever ships in the Windows build is either pure
-Rust inference or a C++ library we build ourselves.
+mingw-linked Rust binary cannot call it. Nothing in this project depends on it now.
 
 ## The Windows test build
 
