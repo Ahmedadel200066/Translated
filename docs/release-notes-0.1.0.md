@@ -24,6 +24,8 @@ window, the hotkey and the bubble are compiled but unrun. First launch is the re
 against that C++ engine on the same sentences: English to Arabic 28.6 BLEU against 28.0, Arabic to
 English 38.2 against 39.2. About 70-87 ms per sentence on two cores.
 
+The fast int8 kernel is compiled into the Windows binary (it was silently falling back to a scalar path in earlier builds). Expected speed is about 70-90 ms per sentence. That figure was measured on Linux with the same kernel; it has not been measured on Windows.
+
 ## If the window does not work, test the engine on its own
 
 `translated-cli.exe --models models "The quick brown fox jumps over the lazy dog."` prints the
