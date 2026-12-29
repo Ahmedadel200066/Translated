@@ -1,0 +1,7 @@
+[package]
+name = "translated-core"
+version = "0.1.0"
+edition = "2021"
+description = "Translation core for Translated: one engine interface, direction handling, cache. No UI, no Windows APIs."
+
+[dependencies]

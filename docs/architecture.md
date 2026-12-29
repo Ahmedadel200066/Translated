@@ -1,6 +1,6 @@
 # Architecture
 
-Status: decided, not yet built. Every number below is either published (with the source named) or measured in our own test (Player's Arabic ASR run, 28 Dec 2026). Nothing here is a promise until it is measured in this app.
+Status: engine choice measured, core and a plain Windows test build in place, no model wired in yet. Every number below is either published (with the source named) or measured in our own test (Player's Arabic ASR run, 28 Dec 2026). Nothing here is a promise until it is measured in this app.
 
 ## Scope of the first version
 
@@ -51,3 +51,55 @@ NLLB-200 is excluded: its licence is CC-BY-NC-4.0, which forbids commercial use.
 - `sherpa-rs` (the Rust binding) is archived. It is pinned, and falling back to direct FFI against the sherpa-onnx C API is a known path.
 - Arabic to English offline quality is measurably weaker than English to Arabic.
 - No dictionary ships in v1: the only free English-Arabic dictionary data found is GPL-licensed and thin, so single words go through the engine with the surrounding sentence as context.
+
+
+## Measured 29 December 2026: which engine actually wins
+
+Flores-200 devtest, 1012 sentences per direction, two cores pinned, single-sentence calls
+(the way the app uses it). COMET could not be run on the build machine: the 2.3 GB fp32
+checkpoint does not fit in its 1.9 GB of RAM, and the smaller checkpoint's download host is
+dead. So the table is BLEU and chrF, on the same 250 sentences for all three engines.
+
+| Engine | en-ar BLEU / chrF | ar-en BLEU / chrF | median ms | first sentence | peak RAM | disk per direction |
+|---|---|---|---|---|---|---|
+| Bergamot (Mozilla intgemm) | 29.29 / 61.24 | 38.33 / 64.82 | 22 | 0.34 s | 626-700 MB | 43 MB |
+| OPUS-MT int8 (CTranslate2) | 20.86 / 54.05 | 31.87 / 59.54 | 181-191 | 1.34 s | 473-618 MB | 77 MB |
+| Argos 1.11.0 | 14.82 / 41.71 | 27.40 / 56.29 | 260-277 | 0.88-1.45 s | 609-697 MB | 92 MB |
+
+On the full 1012 sentences Bergamot and OPUS-MT barely move (en-ar 29.27 / 20.44, ar-en
+39.25 / 32.10). Bergamot's own published figures for the same models are 29.4 and 38.9, which
+matches, so the harness is measuring the right thing.
+
+Consequences:
+- Bergamot wins on quality, speed and size at once. The original argument for OPUS-MT was that
+  CTranslate2 has a Rust binding, and that argument no longer holds the decision on its own.
+- OPUS-MT int8 fails both halves of the acceptance line: 8 BLEU behind on en-ar, and 190 ms
+  average against a 150 ms limit.
+- Argos is last on quality and slowest. Out.
+
+## Where the engine decision stands
+
+The plan was to convert Bergamot's fp32 student models to CTranslate2 int8 and keep one Rust
+path. That is not possible as written: Mozilla publishes the Arabic models only as intgemm
+8-bit binaries, and the public Bergamot model server has 33 models with no Arabic pair at all.
+There is no fp32 checkpoint to convert.
+
+Two routes remain, and the next measurement decides between them:
+1. Dequantise the intgemm weights back to fp32 ourselves, then convert to CTranslate2 int8.
+   Keeps one Rust runtime. Stop condition: more than 1 BLEU below the 29.29 / 38.33 baseline
+   and it is rejected.
+2. Bind the Bergamot C++ engine directly. Proven on Linux (the Python binding measured above is
+   a thin wrapper over that library). On Windows it means building bergamot-translator with
+   mingw, which pulls boost, sentencepiece and protobuf: days, with real risk.
+
+Separately: the Windows CTranslate2 build on PyPI is MSVC-mangled and exports no C API, so a
+mingw-linked Rust binary cannot call it. Whatever ships in the Windows build is either pure
+Rust inference or a C++ library we build ourselves.
+
+## The Windows test build
+
+`apps/translated-win` is a deliberately plain Win32 window: a Translate button, a light/dark
+switch, a global hotkey (Ctrl+Alt+T), clipboard input and a frameless Arabic bubble that closes
+itself. It exists so the interaction can be felt before any design work. Its engine is a
+placeholder that echoes the text, so nothing in it is a translation yet. It builds to a 1.3 MB
+PE32+ executable from Linux (see docs/build-windows.md) and has never been run on Windows.
