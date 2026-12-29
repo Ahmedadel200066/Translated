@@ -23,3 +23,9 @@ window, the hotkey and the bubble are compiled but unrun. First launch is the re
 **Quality:** the same Bergamot model the C++ Firefox engine uses. Measured on Flores-200 devtest
 against that C++ engine on the same sentences: English to Arabic 28.6 BLEU against 28.0, Arabic to
 English 38.2 against 39.2. About 70-87 ms per sentence on two cores.
+
+## If the window does not work, test the engine on its own
+
+`translated-cli.exe --models models "The quick brown fox jumps over the lazy dog."` prints the
+translation and nothing else. It is the same engine and the same models as the window, so if it
+prints Arabic and the window does not, the problem is the interface, not the translation.

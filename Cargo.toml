@@ -1,4 +1,4 @@
 [workspace]
 resolver = "2"
-members = ["crates/translated-core", "apps/translated-win"]
+members = ["crates/translated-core", "apps/translated-win", "apps/translated-cli"]
 default-members = ["crates/translated-core"]

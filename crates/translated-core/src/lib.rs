@@ -86,7 +86,11 @@ impl std::error::Error for EngineError {}
 ///
 /// `translate` takes already-cleaned text and a resolved direction. Engines do not
 /// decide direction, do not cache and do not touch the clipboard.
-pub trait TranslationEngine: Send + Sync {
+///
+/// Deliberately not `Send + Sync`: the accelerated int8 GEMM in the Bergamot engine holds a
+/// raw pointer, and the app calls the engine from the thread that owns the window. If a
+/// background translation thread is added later, that bound belongs on the wrapper, not here.
+pub trait TranslationEngine {
     fn translate(&self, text: &str, direction: Direction) -> Result<String, EngineError>;
 
     /// Short name used in logs and in the UI's "which engine" line.

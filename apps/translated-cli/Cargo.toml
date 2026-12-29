@@ -1,0 +1,9 @@
+[package]
+name = "translated-cli"
+version = "0.1.0"
+edition = "2021"
+description = "Command line front end: proves the engine and the models work on any platform, and lets a user test a model without the window."
+
+[dependencies]
+translated-core = { path = "../../crates/translated-core" }
+fxtranslate = { version = "0.5.1", default-features = false, features = ["fast"] }
