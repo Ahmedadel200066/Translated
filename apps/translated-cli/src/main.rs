@@ -48,7 +48,13 @@ impl TranslationEngine for FxEngine {
 
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
-    let mut models = std::path::PathBuf::from("models");
+    // Same rule as the window: models live in a `models` folder next to the program, so a
+    // shortcut or a double-click works from any working directory.
+    let mut models = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+        .unwrap_or_default()
+        .join("models");
     if args.len() >= 2 && args[0] == "--models" {
         models = std::path::PathBuf::from(args[1].clone());
         args.drain(0..2);

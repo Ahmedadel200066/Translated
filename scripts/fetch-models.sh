@@ -1,6 +1,6 @@
 #!/bin/sh
 # Downloads the two Bergamot models Translated needs into models/enar and models/aren.
-# Files come from Mozilla's Remote Settings CDN, the same copies Firefox uses. 94 MB total.
+# Files come from Mozilla's Remote Settings CDN, the same copies Firefox uses. 72.6 MB in total (72,626,380 bytes).
 set -eu
 base=https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models
 fetch() { mkdir -p "$(dirname "$2")"; echo "-> $2"; curl -fsSL -o "$2" "$1"; }
