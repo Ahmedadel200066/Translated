@@ -1,0 +1,36 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.ahmedadel.translated'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.ahmedadel.translated'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '0.1.0'
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+
+    // The model files are read straight from the APK on first launch and copied to the app's
+    // own storage. Compressing them again would only make that copy slower.
+    androidResources {
+        noCompress 'bin', 'spm'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

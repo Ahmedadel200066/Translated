@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Translated</string>
+    <string name="hint">Type or paste text, or share text into this app</string>
+    <string name="translate">Translate</string>
+    <string name="swap">Swap direction</string>
+    <string name="copy">Copy result</string>
+    <string name="loading">Loading models…</string>
+    <string name="models_missing">Models are missing from this build</string>
+</resources>

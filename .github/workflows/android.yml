@@ -1,0 +1,112 @@
+name: android
+
+# Builds the Translated APK for arm64 phones.
+# Dispatch-only, like Player's: a red Android job should not make the desktop build look broken.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "android-test-*"
+
+permissions:
+  contents: write
+
+env:
+  NDK_VERSION: 27.0.12077973
+  MIN_SDK: 26
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install the Android SDK and NDK
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/android-sdk/cmdline-tools"
+          cd "$HOME/android-sdk/cmdline-tools"
+          curl -sSLo tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q tools.zip
+          mv cmdline-tools latest
+          export ANDROID_HOME="$HOME/android-sdk"
+          # `yes` ends on a broken pipe once sdkmanager has its answers; that is normal.
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;${NDK_VERSION}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Fetch the Bergamot models
+        run: |
+          set -euo pipefail
+          base=https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models
+          dest=android/app/src/main/assets/models
+          mkdir -p "$dest/enar" "$dest/aren"
+          curl -fsSL -o "$dest/enar/model.enar.intgemm.alphas.bin" $base/e282aa49-a77e-466e-b1b7-f98f34a9ea58.bin
+          curl -fsSL -o "$dest/enar/vocab.enar.spm"              $base/793d9667-7929-4375-855d-96bbed2f113d.spm
+          curl -fsSL -o "$dest/enar/lex.50.50.enar.s2t.bin"      $base/d821aec4-485b-4747-b643-6e63cda5117d.bin
+          curl -fsSL -o "$dest/aren/model.aren.intgemm.alphas.bin" $base/d66f948a-452f-45d4-adc1-e9cb9acb8766.bin
+          curl -fsSL -o "$dest/aren/vocab.aren.spm"              $base/2dc6ab68-1f3e-4149-9c7c-d3dc1e6f70c3.spm
+          curl -fsSL -o "$dest/aren/lex.50.50.aren.s2t.bin"      $base/856e509e-56c6-4b05-ab20-acd66650eaf0.bin
+          du -sh "$dest"
+
+      - name: Build the Rust library for arm64
+        run: |
+          set -euo pipefail
+          TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TOOLCHAIN/aarch64-linux-android${MIN_SDK}-clang"
+          export CC_aarch64_linux_android="$TOOLCHAIN/aarch64-linux-android${MIN_SDK}-clang"
+          export CXX_aarch64_linux_android="$TOOLCHAIN/aarch64-linux-android${MIN_SDK}-clang++"
+          export AR_aarch64_linux_android="$TOOLCHAIN/llvm-ar"
+          cargo build --release -p translated-jni --target aarch64-linux-android
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          cp target/aarch64-linux-android/release/libtranslated_jni.so \
+             android/app/src/main/jniLibs/arm64-v8a/
+          # The Android build is deliberately scalar: the accelerated aarch64 path is compiled for
+          # i8mm (ARMv8.6), and a phone without it would die on the first translation. Check the JNI
+          # entry points instead, which is what makes the app work at all.
+          nm -D android/app/src/main/jniLibs/arm64-v8a/libtranslated_jni.so | grep -q Java_com_ahmedadel_translated_MainActivity_nativeTranslate \
+            || { echo "::error::JNI entry points missing from the library"; exit 1; }
+          echo "JNI entry points present"
+          ls -la android/app/src/main/jniLibs/arm64-v8a/
+
+      - name: Build the APK
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+          arguments: -p android assembleDebug --no-daemon
+
+      - name: Collect
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          cp android/app/build/outputs/apk/debug/app-debug.apk out/translated-android-arm64.apk
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Translated-android-arm64
+          path: out/translated-android-arm64.apk
+
+      - name: Attach the APK to a test release
+        if: startsWith(github.ref, 'refs/tags/android-test-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" out/translated-android-arm64.apk \
+            --title "Translated ${GITHUB_REF_NAME} (Android, untested on a phone)" \
+            --notes "arm64 APK. Models are inside the APK. Never run on a device: this is the first build." \
+            --prerelease || \
+          gh release upload "${GITHUB_REF_NAME}" out/translated-android-arm64.apk --clobber

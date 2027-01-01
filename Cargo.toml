@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/translated-core", "apps/translated-win", "apps/translated-cli"]
+members = ["crates/translated-core", "crates/translated-jni", "apps/translated-win", "apps/translated-cli"]
 default-members = ["crates/translated-core"]
 
 # mingw has no std::aligned_alloc; the vendored copy fixes the SIMD shim for Windows.

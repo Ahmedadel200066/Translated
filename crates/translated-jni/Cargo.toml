@@ -1,0 +1,20 @@
+[package]
+name = "translated-jni"
+version = "0.1.0"
+edition = "2021"
+description = "JNI bridge: the Android app's UI is Android's own, the translation is this crate."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+translated-core = { path = "../../crates/translated-core" }
+# Scalar int8 GEMM on purpose. The crate's accelerated aarch64 path is compiled with
+# -march=armv8.4-a+i8mm, which is an optional ARMv8.6 feature: phones without it (most mid-range
+# devices, anything before 2021) die with an illegal instruction on the first translation. A build
+# that runs everywhere beats a fast build that crashes. Flip this to features = ["fast"] once the
+# target phone is known to support i8mm.
+fxtranslate = { version = "0.5.1", default-features = false }
+jni = "0.21"
+log = "0.4"
+android_logger = "0.13"

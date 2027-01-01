@@ -83,7 +83,13 @@ inline void *aligned(size_t bytes) {
   // mingw's libc++ does not expose std::aligned_alloc; the Win32 CRT has _aligned_malloc.
   return _aligned_malloc(n, 64);
 #else
-  return std::aligned_alloc(64, n);
+  // posix_memalign rather than std::aligned_alloc: bionic only has aligned_alloc from API 28,
+  // and this project builds for API 26.
+  void *p = nullptr;
+  if (posix_memalign(&p, 64, n) != 0) {
+    return nullptr;
+  }
+  return p;
 #endif
 }
 

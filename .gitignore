@@ -35,3 +35,8 @@ Thumbs.db
 desktop.ini
 target/
 *.zip
+android/app/build/
+android/.gradle/
+android/local.properties
+android/app/src/main/jniLibs/
+android/app/src/main/assets/models/
