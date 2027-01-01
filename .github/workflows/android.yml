@@ -82,11 +82,15 @@ jobs:
           echo "JNI entry points present"
           ls -la android/app/src/main/jniLibs/arm64-v8a/
 
-      - name: Build the APK
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
-          arguments: -p android assembleDebug --no-daemon
+
+      # setup-gradle no longer runs a build from its `arguments` input, so the build is its own
+      # step. Same command it used to take.
+      - name: Build the APK
+        run: gradle -p android assembleDebug --no-daemon
 
       - name: Collect
         run: |
